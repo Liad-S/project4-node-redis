@@ -1,0 +1,62 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ["*"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pipeline:
+    runs-on: self-hosted
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: docker compose build --no-cache
+
+      - name: Start services
+        run: docker compose up -d
+
+      - name: Wait for healthy services
+        run: |
+          for i in $(seq 1 30); do
+            HEALTHY=$(docker compose ps --format json | grep -c '"healthy"' || true)
+            echo "Attempt $i: $HEALTHY/3 healthy services"
+            if [ "$HEALTHY" -ge 3 ]; then
+              echo "All services healthy!"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Timeout waiting for services"
+          exit 1
+
+      - name: Test - GET /api/health
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api/health)
+          echo "GET /api/health -> $STATUS"
+          [ "$STATUS" = "200" ]
+
+      - name: Test - GET /api/items
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api/items)
+          echo "GET /api/items -> $STATUS"
+          [ "$STATUS" = "200" ]
+
+      - name: Test - GET /
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/)
+          echo "GET / -> $STATUS"
+          [ "$STATUS" = "200" ]
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
