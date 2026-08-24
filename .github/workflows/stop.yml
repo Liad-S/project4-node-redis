@@ -1,0 +1,12 @@
+name: Stop Application
+
+on:
+  workflow_dispatch:
+
+jobs:
+  stop:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stop all services
+        run: docker compose down -v
