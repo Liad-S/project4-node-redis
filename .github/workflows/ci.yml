@@ -61,3 +61,7 @@ jobs:
       - name: Cleanup
         if: always()
         run: docker compose down -v
+
+      - name: Deploy
+        if: success()
+        run: docker compose up -d
