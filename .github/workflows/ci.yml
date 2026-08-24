@@ -21,18 +21,19 @@ jobs:
       - name: Start services
         run: docker compose up -d
 
-      - name: Wait for healthy services
+      - name: Wait for API to be ready
         run: |
           for i in $(seq 1 30); do
-            HEALTHY=$(docker compose ps --format json | grep -c '"healthy"' || true)
-            echo "Attempt $i: $HEALTHY/3 healthy services"
-            if [ "$HEALTHY" -ge 3 ]; then
-              echo "All services healthy!"
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api/health 2>/dev/null || echo "000")
+            echo "Attempt $i: HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              echo "API is ready!"
               exit 0
             fi
             sleep 5
           done
-          echo "Timeout waiting for services"
+          echo "Timeout waiting for API"
+          docker compose logs
           exit 1
 
       - name: Test - GET /api/health
